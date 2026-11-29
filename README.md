@@ -6,6 +6,8 @@ Browse all versions on the [GitHub Releases](https://github.com/jankammerath/Bla
 
 ## Download & Install
 
+BlabberLLM is available for Linux, Windows and macOS.
+
 ### Linux
 
 ![BlabberLLM on Debian 13](screenshots/blabberllm-linux.png)
