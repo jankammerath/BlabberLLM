@@ -15,6 +15,8 @@ fn main() -> glib::ExitCode {
         .build();
 
     app.connect_startup(|app| {
+        #[cfg(target_os = "macos")]
+        configure_macos_fonts();
         load_css();
         setup_icon_theme();
         gtk::Window::set_default_icon_name(APP_ID);
@@ -34,6 +36,19 @@ fn main() -> glib::ExitCode {
     app.run()
 }
 
+#[cfg(target_os = "macos")]
+fn configure_macos_fonts() {
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_font_name(Some(".AppleSystemUIFont 13"));
+        settings.set_gtk_font_rendering(gtk::FontRendering::Manual);
+        settings.set_gtk_xft_antialias(1);
+        settings.set_gtk_xft_hinting(0);
+        settings.set_gtk_xft_hintstyle(Some("hintnone"));
+        settings.set_gtk_xft_rgba(Some("none"));
+        settings.set_gtk_hint_font_metrics(false);
+    }
+}
+
 fn load_css() {
     let provider = gtk::CssProvider::new();
     provider.load_from_string(include_str!("style.css"));
@@ -44,12 +59,38 @@ fn load_css() {
             &provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
+
+        #[cfg(target_os = "macos")]
+        {
+            let macos_provider = gtk::CssProvider::new();
+            macos_provider.load_from_string(
+                "window, dialog, popover { font-family: \".AppleSystemUIFont\", \"SF Pro Text\", \"Helvetica Neue\", sans-serif; }\n\
+                 .markdown-code-body, .tool-output-body, monospace { font-family: \"SF Mono\", \"Menlo\", monospace; }\n",
+            );
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &macos_provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+            );
+        }
     }
 }
 
 fn setup_icon_theme() {
     if let Some(display) = gdk::Display::default() {
         let theme = gtk::IconTheme::for_display(&display);
+        #[cfg(target_os = "macos")]
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(bundle_icons) = exe
+                .parent()
+                .and_then(|p| p.parent())
+                .map(|contents| contents.join("Resources/share/icons"))
+            {
+                if bundle_icons.is_dir() {
+                    theme.add_search_path(&bundle_icons);
+                }
+            }
+        }
         let dev_icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packaging/icons");
         if dev_icons.is_dir() {
             theme.add_search_path(&dev_icons);
