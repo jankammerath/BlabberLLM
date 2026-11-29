@@ -235,7 +235,7 @@ impl AgentProfile {
 
 pub const DEFAULT_MAX_TOOL_STEPS: usize = 10;
 pub const MIN_MAX_TOOL_STEPS: usize = 1;
-pub const MAX_MAX_TOOL_STEPS: usize = 100;
+pub const MAX_MAX_TOOL_STEPS: usize = 1024;
 
 #[derive(Clone, Debug)]
 pub struct AppSettings {
