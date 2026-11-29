@@ -44,7 +44,7 @@ sudo dnf install ./blabber-llm-aarch64.rpm
 
 ### macOS (`.dmg`)
 
-![BlabberLLM on Debian 13](screenshots/blabberllm-macos.png)
+![BlabberLLM on macOS](screenshots/blabberllm-macos.png)
 
 [![macOS Apple Silicon (.dmg)](https://img.shields.io/badge/Download_macOS-Apple_Silicon_(.dmg)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-macos-arm64.dmg)
 
@@ -59,7 +59,7 @@ sudo dnf install ./blabber-llm-aarch64.rpm
 
 ### Windows (`.msi` installer or `.zip` portable)
 
-![BlabberLLM on Debian 13](screenshots/blabberllm-windows.png)
+![BlabberLLM on Windows](screenshots/blabberllm-windows.png)
 
 [![Windows x64 (.msi)](https://img.shields.io/badge/Download_Windows-x64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.msi)
 [![Windows ARM64 (.msi)](https://img.shields.io/badge/Download_Windows-ARM64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.msi)
@@ -76,14 +76,17 @@ sudo dnf install ./blabber-llm-aarch64.rpm
 
 ## Features
 
-- **Native GNOME / Adwaita UI**: Built with GTK4 and Libadwaita (`OverlaySplitView`, `PreferencesDialog`, `AlertDialog`, responsive breakpoints).
+- **Cross-Platform Native GTK4 & Libadwaita UI**: Built with GTK4 and Libadwaita (`OverlaySplitView`, `AlertDialog`, responsive breakpoints) running natively on **Linux (GNOME)**, **macOS** (with native CoreText `.AppleSystemUIFont` font smoothing), and **Windows** (x64 & ARM64).
+- **Appearance Modes**: Switch between **System**, **Light**, and **Dark** color schemes live in Settings.
 - **Multi-Provider & Multi-Account Support**: Configure endpoints and API keys for **Claude**, **Gemini**, **Grok**, **OpenAI**, **OpenRouter**, and **Ollama** — including multiple named accounts per provider (e.g., personal and work accounts).
+- **Reusable Agents**: Define custom agents with their own system prompts, default provider/model, and shell tool settings.
 - **Live Model Discovery & Memory**: Automatically fetches available models from configured providers into a searchable model selector inside the prompt composer. Configure a default provider/model in Settings for new chats, while each chat remembers its own last-used provider and model.
 - **Streaming Markdown Output**: Real-time token streaming with cancellation (`Stop`), full-response text selection, one-click copy, headings, lists, native GTK4 tables, blockquotes, inline formatting, code blocks, and elapsed execution time (`Worked for …`).
-- **Optional Shell Tool with Granular Permissions**:
-  - Enable or disable local bash command execution in Settings.
-  - Configurable approval policy: **Always ask**, **Only ask when dangerous**, or **Never ask**.
-  - Optional **Allow Elevated Commands (`sudo`)** toggle that authorizes administrator actions securely through GNOME's native PolicyKit (`pkexec`) authentication prompt.
+- **Optional Cross-Platform Shell Tool with Granular Permissions**:
+  - Enable or disable local command execution in Settings (`bash` on Linux & macOS, `PowerShell` on Windows).
+  - Automatically informs the assistant of the host OS (`Linux`, `macOS`, or `Windows`), architecture, and active shell so it generates native commands.
+  - Configurable approval policy: **Always ask**, **Only ask when dangerous**, or **Never ask**, with dangerous-command detection for both Unix/bash and Windows/PowerShell commands.
+  - Optional **Allow Elevated Commands (`sudo`)** toggle that authorizes administrator actions through the OS's native elevation prompt — PolicyKit (`pkexec`) on Linux, macOS Administrator prompt (`osascript`), and Windows UAC (`Run as Administrator`).
   - Executed commands and their expandable outputs are persisted in chat history across restarts and replayed into conversation context for follow-up turns.
 - **Collapsible Chat History Sidebar**: Switch between or delete previous conversations, with automatic responsive collapsing on narrow windows.
 
@@ -123,28 +126,30 @@ Pushing a `v*` tag triggers the GitHub Actions pipeline (`.github/workflows/rele
 
 ## Keyboard Shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| `Enter` | Send message |
-| `Shift+Enter` | Insert newline |
-| `Ctrl+N` | Start a new chat |
-| `Ctrl+,` | Open Settings |
-| `F9` | Toggle chat history sidebar |
-| `Ctrl+Q` | Quit |
+| Linux / Windows | macOS | Action |
+| --- | --- | --- |
+| `Enter` | `Return` | Send message |
+| `Shift+Enter` | `Shift+Return` | Insert newline |
+| `Ctrl+N` | `Cmd+N` | Start a new chat |
+| `Ctrl+,` | `Cmd+,` | Open Settings |
+| `F9` | `F9` | Toggle chat history sidebar |
+| `Esc` | `Esc` | Close Settings window |
+| `Ctrl+Q` | `Cmd+Q` | Quit |
 
 ## Configuration & Data Storage
 
-BlabberLLM follows the XDG Base Directory specification and uses `GLib::KeyFile` for simple, inspectable local files:
+BlabberLLM uses `GLib::KeyFile` and platform-appropriate user directories for simple, inspectable local files:
 
-- **Settings & API keys**: `$XDG_CONFIG_HOME/blabber-llm/settings.conf` (default `~/.config/blabber-llm/settings.conf`, saved with `0600` permissions on Unix).
-- **Chat history**: `$XDG_DATA_HOME/blabber-llm/chats/` (default `~/.local/share/blabber-llm/chats/`).
+- **Linux**: `~/.config/blabber-llm/settings.conf` (or `$XDG_CONFIG_HOME`, saved with `0600` permissions) and `~/.local/share/blabber-llm/chats/` (or `$XDG_DATA_HOME`).
+- **macOS**: `~/.config/blabber-llm/settings.conf` (saved with `0600` permissions) and `~/.local/share/blabber-llm/chats/`.
+- **Windows**: `%LOCALAPPDATA%\blabber-llm\settings.conf` and `%LOCALAPPDATA%\blabber-llm\chats\`.
 
 ## Architecture
 
-- `src/main.rs` — Application bootstrap, CSS loading, and keyboard accelerators.
-- `src/settings.rs` — Provider accounts, default model, and shell/sudo tool configuration persistence.
+- `src/main.rs` — Application bootstrap, macOS font tuning, CSS loading, and keyboard accelerators.
+- `src/settings.rs` — Provider accounts, agents, appearance mode, default model, and shell/sudo tool configuration persistence.
 - `src/chats.rs` — Conversation, message, duration, and tool-call history persistence.
 - `src/llm.rs` — Streaming HTTP client (`ureq` with `rustls`) and multi-turn tool-use loop for Claude, Gemini, Grok, OpenAI, OpenRouter, and Ollama.
-- `src/tools.rs` — Shell command execution (`bash` / `pkexec`) and dangerous-command classifier.
+- `src/tools.rs` — Cross-platform shell command execution (`bash` + `pkexec` on Linux, `bash` + `osascript` on macOS, `PowerShell` + UAC on Windows) and dangerous-command classifier.
 - `src/ui/` — GTK4/Libadwaita UI modules (`window.rs`, `sidebar.rs`, `settings_dialog.rs`, `message.rs`, `markdown.rs`).
-- `packaging/` & `scripts/` — Desktop entry, version bump script, and DEB/RPM packaging script.
+- `packaging/` & `scripts/` — Desktop entry, icons (`.png`, `.ico`), WiX MSI manifest, version bump script, and Linux/macOS/Windows packaging scripts.
