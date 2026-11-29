@@ -402,10 +402,14 @@ pub fn present_settings_dialog(
         .description("Allow the assistant to run local shell commands when answering prompts.")
         .build();
 
+    let shell_env = crate::tools::current_shell_environment();
     let shell_enabled = settings.borrow().shell_tool_enabled();
     let shell_switch = adw::SwitchRow::builder()
         .title("Shell Tool")
-        .subtitle("Enable bash command execution for the assistant")
+        .subtitle(format!(
+            "Enable {} command execution for the assistant",
+            shell_env.shell_name
+        ))
         .active(shell_enabled)
         .build();
 

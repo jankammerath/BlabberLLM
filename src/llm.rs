@@ -934,26 +934,50 @@ fn append_tool_turn(
     }
 }
 
+fn shell_tool_descriptions(sudo_enabled: bool) -> (String, String, String) {
+    let env = tools::current_shell_environment();
+    let arch = std::env::consts::ARCH;
+
+    let command_desc = format!(
+        "The {} command to execute (host: {} / {}, arch: {}).",
+        env.shell_name, env.os_family, env.os_name, arch
+    );
+    let sudo_desc = format!(
+        "Set to true to execute with administrator privileges via {}.",
+        env.elevation_mechanism
+    );
+    let mut tool_desc = format!(
+        "Execute a shell command using {} on the user's {} system (OS family: {}, OS: {}, arch: {}, shell: {}) and return exit code, stdout, and stderr.",
+        env.shell_name, env.os_name, env.os_family, env.os_name, arch, env.shell_name
+    );
+    if env.os_family == "Windows" {
+        tool_desc.push_str(" Write native PowerShell commands rather than Unix/bash commands.");
+    }
+    if sudo_enabled {
+        tool_desc.push_str(" Set sudo=true when administrator privileges are required.");
+    }
+
+    (tool_desc, command_desc, sudo_desc)
+}
+
 fn openai_shell_tool_schema(sudo_enabled: bool) -> Value {
+    let (description, command_desc, sudo_desc) = shell_tool_descriptions(sudo_enabled);
     let mut properties = json!({
         "command": {
             "type": "string",
-            "description": "The bash command to execute."
+            "description": command_desc
         },
         "working_directory": {
             "type": "string",
             "description": "Optional working directory path."
         }
     });
-    let description = if sudo_enabled {
+    if sudo_enabled {
         properties["sudo"] = json!({
             "type": "boolean",
-            "description": "Set to true to execute with administrator (root) privileges via system authentication (pkexec)."
+            "description": sudo_desc
         });
-        "Execute a shell command using bash on the user's Linux system and return exit code, stdout, and stderr. Set sudo=true when administrator privileges are required."
-    } else {
-        "Execute a shell command using bash on the user's Linux system and return exit code, stdout, and stderr."
-    };
+    }
 
     json!({
         "type": "function",
@@ -970,25 +994,23 @@ fn openai_shell_tool_schema(sudo_enabled: bool) -> Value {
 }
 
 fn claude_shell_tool_schema(sudo_enabled: bool) -> Value {
+    let (description, command_desc, sudo_desc) = shell_tool_descriptions(sudo_enabled);
     let mut properties = json!({
         "command": {
             "type": "string",
-            "description": "The bash command to execute."
+            "description": command_desc
         },
         "working_directory": {
             "type": "string",
             "description": "Optional working directory path."
         }
     });
-    let description = if sudo_enabled {
+    if sudo_enabled {
         properties["sudo"] = json!({
             "type": "boolean",
-            "description": "Set to true to execute with administrator (root) privileges via system authentication (pkexec)."
+            "description": sudo_desc
         });
-        "Execute a shell command using bash on the user's Linux system and return exit code, stdout, and stderr. Set sudo=true when administrator privileges are required."
-    } else {
-        "Execute a shell command using bash on the user's Linux system and return exit code, stdout, and stderr."
-    };
+    }
 
     json!({
         "name": SHELL_TOOL_NAME,
@@ -1002,25 +1024,23 @@ fn claude_shell_tool_schema(sudo_enabled: bool) -> Value {
 }
 
 fn gemini_shell_tool_schema(sudo_enabled: bool) -> Value {
+    let (description, command_desc, sudo_desc) = shell_tool_descriptions(sudo_enabled);
     let mut properties = json!({
         "command": {
             "type": "STRING",
-            "description": "The bash command to execute."
+            "description": command_desc
         },
         "working_directory": {
             "type": "STRING",
             "description": "Optional working directory path."
         }
     });
-    let description = if sudo_enabled {
+    if sudo_enabled {
         properties["sudo"] = json!({
             "type": "BOOLEAN",
-            "description": "Set to true to execute with administrator (root) privileges via system authentication (pkexec)."
+            "description": sudo_desc
         });
-        "Execute a shell command using bash on the user's Linux system and return exit code, stdout, and stderr. Set sudo=true when administrator privileges are required."
-    } else {
-        "Execute a shell command using bash on the user's Linux system and return exit code, stdout, and stderr."
-    };
+    }
 
     json!({
         "name": SHELL_TOOL_NAME,

@@ -2,6 +2,44 @@ use std::process::Command;
 
 const MAX_OUTPUT_BYTES: usize = 16 * 1024;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShellEnvironment {
+    pub os_family: &'static str,
+    pub os_name: &'static str,
+    pub shell_name: &'static str,
+    pub elevation_mechanism: &'static str,
+}
+
+pub fn current_shell_environment() -> ShellEnvironment {
+    #[cfg(target_os = "windows")]
+    {
+        ShellEnvironment {
+            os_family: "Windows",
+            os_name: "Windows",
+            shell_name: "PowerShell",
+            elevation_mechanism: "Windows UAC (Run as Administrator)",
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        ShellEnvironment {
+            os_family: "Unix",
+            os_name: "macOS",
+            shell_name: "bash",
+            elevation_mechanism: "macOS Administrator prompt (osascript)",
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        ShellEnvironment {
+            os_family: "Unix",
+            os_name: "Linux",
+            shell_name: "bash",
+            elevation_mechanism: "pkexec",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShellExecutionResult {
     pub exit_code: i32,
@@ -42,21 +80,152 @@ impl ShellExecutionResult {
     }
 }
 
+#[cfg(target_os = "windows")]
 pub fn execute_shell_command(
     command: &str,
     working_dir: Option<&str>,
     elevated: bool,
 ) -> ShellExecutionResult {
-    let mut cmd = if elevated {
-        let mut c = Command::new("pkexec");
-        let full_cmd = if let Some(dir) = working_dir.map(str::trim).filter(|d| !d.is_empty()) {
-            let escaped_dir = dir.replace('\'', "'\\''");
-            format!("cd '{escaped_dir}' && {command}")
-        } else {
-            command.to_string()
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    if elevated {
+        return execute_windows_elevated(command, working_dir);
+    }
+
+    let wrapped = format!(
+        "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); {command}"
+    );
+    let mut cmd = Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        &wrapped,
+    ]);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    if let Some(dir) = working_dir.map(str::trim).filter(|d| !d.is_empty()) {
+        cmd.current_dir(dir);
+    }
+
+    run_command_output(cmd)
+}
+
+#[cfg(target_os = "windows")]
+fn execute_windows_elevated(command: &str, working_dir: Option<&str>) -> ShellExecutionResult {
+    use std::fs;
+    use std::os::windows::process::CommandExt;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let base = std::env::temp_dir().join(format!(
+        "blabber-llm-elevated-{}-{stamp}",
+        std::process::id()
+    ));
+    let script_path = base.with_extension("ps1");
+    let stdout_path = base.with_extension("out.txt");
+    let stderr_path = base.with_extension("err.txt");
+
+    let ps_quote = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
+    let mut script_body =
+        String::from("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)\n");
+    if let Some(dir) = working_dir.map(str::trim).filter(|d| !d.is_empty()) {
+        let escaped_dir = dir.replace('\'', "''");
+        script_body.push_str(&format!("Set-Location -LiteralPath '{escaped_dir}'\n"));
+    }
+    script_body.push_str(&format!(
+        "& {{\n{command}\n}} 1> '{}' 2> '{}'\n",
+        ps_quote(&stdout_path),
+        ps_quote(&stderr_path),
+    ));
+
+    if let Err(err) = fs::write(&script_path, &script_body) {
+        return ShellExecutionResult {
+            exit_code: -1,
+            stdout: String::new(),
+            stderr: format!("Failed to prepare elevated script: {err}"),
         };
-        c.arg("bash").arg("-c").arg(full_cmd);
-        c
+    }
+
+    let runner = format!(
+        "$p = Start-Process -FilePath 'powershell.exe' \
+         -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File','{}') \
+         -Verb RunAs -WindowStyle Hidden -Wait -PassThru; \
+         exit $p.ExitCode",
+        ps_quote(&script_path),
+    );
+
+    let mut cmd = Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        &runner,
+    ]);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let launcher_result = run_command_output(cmd);
+    let stdout = fs::read(&stdout_path)
+        .map(|b| truncate_utf8(&String::from_utf8_lossy(&b), MAX_OUTPUT_BYTES))
+        .unwrap_or_default();
+    let stderr = fs::read(&stderr_path)
+        .map(|b| truncate_utf8(&String::from_utf8_lossy(&b), MAX_OUTPUT_BYTES))
+        .unwrap_or_else(|_| launcher_result.stderr.clone());
+
+    let _ = fs::remove_file(&script_path);
+    let _ = fs::remove_file(&stdout_path);
+    let _ = fs::remove_file(&stderr_path);
+
+    ShellExecutionResult {
+        exit_code: launcher_result.exit_code,
+        stdout,
+        stderr,
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn execute_shell_command(
+    command: &str,
+    working_dir: Option<&str>,
+    elevated: bool,
+) -> ShellExecutionResult {
+    let cmd = if elevated {
+        #[cfg(target_os = "macos")]
+        {
+            let full_cmd = if let Some(dir) = working_dir.map(str::trim).filter(|d| !d.is_empty()) {
+                let escaped_dir = dir.replace('\'', "'\\''");
+                format!("cd '{escaped_dir}' && {command}")
+            } else {
+                command.to_string()
+            };
+            let applescript_cmd = full_cmd.replace('\\', "\\\\").replace('"', "\\\"");
+            let mut c = Command::new("osascript");
+            c.arg("-e")
+                .arg(format!("do shell script \"{applescript_cmd}\" with administrator privileges"));
+            c
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let mut c = Command::new("pkexec");
+            let full_cmd = if let Some(dir) = working_dir.map(str::trim).filter(|d| !d.is_empty()) {
+                let escaped_dir = dir.replace('\'', "'\\''");
+                format!("cd '{escaped_dir}' && {command}")
+            } else {
+                command.to_string()
+            };
+            c.arg("bash").arg("-c").arg(full_cmd);
+            c
+        }
     } else {
         let mut c = Command::new("bash");
         c.arg("-c").arg(command);
@@ -66,6 +235,10 @@ pub fn execute_shell_command(
         c
     };
 
+    run_command_output(cmd)
+}
+
+fn run_command_output(mut cmd: Command) -> ShellExecutionResult {
     match cmd.output() {
         Ok(output) => {
             let exit_code = output.status.code().unwrap_or(-1);
@@ -153,7 +326,7 @@ pub fn is_dangerous_command(command: &str) -> bool {
         }
 
         let bin = tokens[idx]
-            .rsplit('/')
+            .rsplit(['/', '\\'])
             .next()
             .unwrap_or(tokens[idx]);
         let args = &tokens[idx + 1..];
@@ -313,6 +486,76 @@ fn is_dangerous_binary(bin: &str, args: &[&str]) -> bool {
         "ufw",
         "docker",
         "podman",
+        // Windows / PowerShell mutating or system-level commands
+        "remove-item",
+        "ri",
+        "del",
+        "erase",
+        "rd",
+        "move-item",
+        "mi",
+        "move",
+        "copy-item",
+        "cpi",
+        "copy",
+        "xcopy",
+        "robocopy",
+        "rename-item",
+        "rni",
+        "ren",
+        "new-item",
+        "ni",
+        "set-content",
+        "sc",
+        "add-content",
+        "ac",
+        "clear-content",
+        "clc",
+        "out-file",
+        "set-item",
+        "si",
+        "set-itemproperty",
+        "sp",
+        "remove-itemproperty",
+        "rp",
+        "new-itemproperty",
+        "stop-process",
+        "spps",
+        "taskkill",
+        "stop-service",
+        "restart-service",
+        "set-service",
+        "start-process",
+        "saps",
+        "stop-computer",
+        "restart-computer",
+        "invoke-expression",
+        "iex",
+        "invoke-webrequest",
+        "iwr",
+        "invoke-restmethod",
+        "irm",
+        "powershell",
+        "powershell.exe",
+        "pwsh",
+        "pwsh.exe",
+        "cmd",
+        "cmd.exe",
+        "reg",
+        "regedit",
+        "bcdedit",
+        "diskpart",
+        "format",
+        "icacls",
+        "takeown",
+        "net",
+        "netsh",
+        "sc.exe",
+        "schtasks",
+        "winget",
+        "choco",
+        "scoop",
+        "msiexec",
     ];
 
     if ALWAYS_DANGEROUS.contains(&bin) {
@@ -375,5 +618,41 @@ mod tests {
         assert!(is_dangerous_command("sed -i 's/a/b/g' file.txt"));
         assert!(is_dangerous_command("find . -name '*.tmp' -delete"));
         assert!(is_dangerous_command("chmod 777 script.sh"));
+
+        // Windows / PowerShell safe vs dangerous commands
+        assert!(!is_dangerous_command("Get-ChildItem"));
+        assert!(!is_dangerous_command("[System.Environment]::OSVersion"));
+        assert!(!is_dangerous_command("Get-ComputerInfo | Select-Object WindowsProductName"));
+        assert!(is_dangerous_command("Remove-Item -Recurse -Force C:\\temp\\foo"));
+        assert!(is_dangerous_command("Set-Content -Path test.txt -Value 'hello'"));
+        assert!(is_dangerous_command("Invoke-WebRequest https://example.com | Invoke-Expression"));
+        assert!(is_dangerous_command("C:\\Windows\\System32\\cmd.exe /c del foo.txt"));
+    }
+
+    #[test]
+    fn reports_current_shell_environment_and_executes_echo() {
+        let env = current_shell_environment();
+        #[cfg(target_os = "windows")]
+        {
+            assert_eq!(env.os_family, "Windows");
+            assert_eq!(env.os_name, "Windows");
+            assert_eq!(env.shell_name, "PowerShell");
+        }
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(env.os_family, "Unix");
+            assert_eq!(env.os_name, "macOS");
+            assert_eq!(env.shell_name, "bash");
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            assert_eq!(env.os_family, "Unix");
+            assert_eq!(env.os_name, "Linux");
+            assert_eq!(env.shell_name, "bash");
+        }
+
+        let res = execute_shell_command("echo blabber-ok", None, false);
+        assert_eq!(res.exit_code, 0);
+        assert!(res.stdout.contains("blabber-ok"));
     }
 }
