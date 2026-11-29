@@ -9,7 +9,7 @@ use gtk::glib;
 
 use crate::llm::{self, GroundingToolInfo, ModelOption};
 use crate::settings::{
-    AgentProfile, AppSettings, ProviderAccount, ProviderKind, ShellPermissionMode,
+    AgentProfile, AppSettings, AppearanceMode, ProviderAccount, ProviderKind, ShellPermissionMode,
     MAX_MAX_TOOL_STEPS, MIN_MAX_TOOL_STEPS,
 };
 
@@ -508,6 +508,37 @@ pub fn present_settings_dialog(
     tools_group.add(&sudo_switch);
     tools_group.add(&max_steps_row);
     providers_page.add(&tools_group);
+
+    let appearance_group = adw::PreferencesGroup::builder()
+        .title("Appearance")
+        .description("Choose how BlabberLLM looks.")
+        .build();
+
+    let appearance_labels: Vec<&str> = AppearanceMode::ALL
+        .iter()
+        .map(|m| m.display_name())
+        .collect();
+    let appearance_model = gtk::StringList::new(&appearance_labels);
+    let appearance_row = adw::ComboRow::builder()
+        .title("Color Scheme")
+        .subtitle("Follow system theme or force light or dark mode")
+        .model(&appearance_model)
+        .selected(settings.borrow().appearance().index() as u32)
+        .build();
+
+    appearance_row.connect_selected_notify({
+        let settings = Rc::clone(&settings);
+        move |row| {
+            let mode = AppearanceMode::from_index(row.selected() as usize);
+            mode.apply();
+            let mut guard = settings.borrow_mut();
+            guard.set_appearance(mode);
+            let _ = guard.save();
+        }
+    });
+
+    appearance_group.add(&appearance_row);
+    providers_page.add(&appearance_group);
 
     let about_group = adw::PreferencesGroup::builder()
         .title("About")

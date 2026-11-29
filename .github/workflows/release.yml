@@ -103,9 +103,61 @@ jobs:
           name: packages-macos-${{ matrix.arch }}
           path: dist/*.dmg
 
+  build-windows:
+    name: Build Windows ZIP (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+            msystem: CLANG64
+            pkg_prefix: mingw-w64-clang-x86_64
+          - arch: arm64
+            runner: windows-11-arm
+            msystem: CLANGARM64
+            pkg_prefix: mingw-w64-clang-aarch64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 and system dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            ${{ matrix.pkg_prefix }}-gtk4
+            ${{ matrix.pkg_prefix }}-libadwaita
+            ${{ matrix.pkg_prefix }}-adwaita-icon-theme
+            ${{ matrix.pkg_prefix }}-librsvg
+            ${{ matrix.pkg_prefix }}-pkgconf
+            ${{ matrix.pkg_prefix }}-rust
+            zip
+
+      - name: Run unit tests
+        run: cargo test
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package Windows portable ZIP
+        run: ./scripts/package-windows.sh dist
+
+      - name: Upload Windows ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-windows-${{ matrix.arch }}
+          path: dist/*.zip
+
   release:
     name: Publish GitHub Release
-    needs: [build, build-macos]
+    needs: [build, build-macos, build-windows]
     runs-on: ubuntu-24.04
     steps:
       - name: Download all package artifacts

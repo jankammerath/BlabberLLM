@@ -183,6 +183,68 @@ impl ShellPermissionMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum AppearanceMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl AppearanceMode {
+    pub const ALL: [AppearanceMode; 3] = [
+        AppearanceMode::System,
+        AppearanceMode::Light,
+        AppearanceMode::Dark,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            AppearanceMode::System => "system",
+            AppearanceMode::Light => "light",
+            AppearanceMode::Dark => "dark",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|m| m.key() == key)
+            .unwrap_or(AppearanceMode::System)
+    }
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            AppearanceMode::System => "System",
+            AppearanceMode::Light => "Light",
+            AppearanceMode::Dark => "Dark",
+        }
+    }
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|&m| m == self).unwrap_or(0)
+    }
+
+    pub fn from_index(idx: usize) -> Self {
+        Self::ALL
+            .get(idx)
+            .copied()
+            .unwrap_or(AppearanceMode::System)
+    }
+
+    pub fn color_scheme(self) -> adw::ColorScheme {
+        match self {
+            AppearanceMode::System => adw::ColorScheme::Default,
+            AppearanceMode::Light => adw::ColorScheme::ForceLight,
+            AppearanceMode::Dark => adw::ColorScheme::ForceDark,
+        }
+    }
+
+    pub fn apply(self) {
+        adw::StyleManager::default().set_color_scheme(self.color_scheme());
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgentProfile {
     pub id: String,
@@ -244,6 +306,7 @@ pub struct AppSettings {
     default_account_id: Option<String>,
     default_model: Option<String>,
     default_agent_id: Option<String>,
+    appearance: AppearanceMode,
     shell_tool_enabled: bool,
     shell_permission_mode: ShellPermissionMode,
     shell_sudo_enabled: bool,
@@ -258,6 +321,7 @@ impl Default for AppSettings {
             default_account_id: None,
             default_model: None,
             default_agent_id: None,
+            appearance: AppearanceMode::default(),
             shell_tool_enabled: false,
             shell_permission_mode: ShellPermissionMode::default(),
             shell_sudo_enabled: false,
@@ -315,6 +379,12 @@ impl AppSettings {
                 .ok()
                 .map(|s| s.to_string())
                 .filter(|s| !s.is_empty());
+        }
+
+        if key_file.has_group("appearance") {
+            if let Ok(mode) = key_file.string("appearance", "mode") {
+                settings.appearance = AppearanceMode::from_key(mode.as_str());
+            }
         }
 
         if key_file.has_group("tools") {
@@ -467,6 +537,7 @@ impl AppSettings {
         if let Some(agent_id) = &self.default_agent_id {
             key_file.set_string("defaults", "agent_id", agent_id);
         }
+        key_file.set_string("appearance", "mode", self.appearance.key());
         key_file.set_boolean("tools", "shell_enabled", self.shell_tool_enabled);
         key_file.set_string("tools", "shell_permission", self.shell_permission_mode.key());
         key_file.set_boolean("tools", "sudo_enabled", self.shell_sudo_enabled);
@@ -577,6 +648,14 @@ impl AppSettings {
     pub fn set_default_model(&mut self, account_id: Option<String>, model: Option<String>) {
         self.default_account_id = account_id;
         self.default_model = model;
+    }
+
+    pub fn appearance(&self) -> AppearanceMode {
+        self.appearance
+    }
+
+    pub fn set_appearance(&mut self, mode: AppearanceMode) {
+        self.appearance = mode;
     }
 
     pub fn shell_tool_enabled(&self) -> bool {
@@ -700,6 +779,7 @@ mod tests {
         );
         settings.add_agent(coder.clone());
         settings.set_default_agent_id(Some(coder.id.clone()));
+        settings.set_appearance(AppearanceMode::Dark);
 
         settings.save_to_path(&path).expect("save settings");
         let loaded = AppSettings::load_from_path(&path);
@@ -716,6 +796,7 @@ mod tests {
         assert_eq!(loaded.agents().len(), 1);
         assert_eq!(loaded.agent(&coder.id), Some(&coder));
         assert_eq!(loaded.default_agent_id(), Some(coder.id.as_str()));
+        assert_eq!(loaded.appearance(), AppearanceMode::Dark);
 
         let _ = fs::remove_dir_all(&dir);
     }

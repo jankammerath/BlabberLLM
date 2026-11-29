@@ -1,3 +1,8 @@
+#![cfg_attr(
+    all(not(debug_assertions), target_os = "windows"),
+    windows_subsystem = "windows"
+)]
+
 mod chats;
 mod llm;
 mod settings;
@@ -17,6 +22,7 @@ fn main() -> glib::ExitCode {
     app.connect_startup(|app| {
         #[cfg(target_os = "macos")]
         configure_macos_fonts();
+        settings::AppSettings::load().appearance().apply();
         load_css();
         setup_icon_theme();
         gtk::Window::set_default_icon_name(APP_ID);
@@ -88,6 +94,19 @@ fn setup_icon_theme() {
             {
                 if bundle_icons.is_dir() {
                     theme.add_search_path(&bundle_icons);
+                }
+            }
+        }
+        #[cfg(target_os = "windows")]
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(exe_dir) = exe.parent() {
+                for candidate in [
+                    exe_dir.join("share/icons"),
+                    exe_dir.join("../share/icons"),
+                ] {
+                    if candidate.is_dir() {
+                        theme.add_search_path(&candidate);
+                    }
                 }
             }
         }
