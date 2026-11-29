@@ -107,13 +107,31 @@ if [[ -d "$PIXBUF_SRC_DIR" ]]; then
     fi
 fi
 
-# --- 3. Collect all required MSYS2 DLLs transitively ---
+# --- 3. Collect all required MSYS2 DLLs transitively (static PE inspection) ---
+# Use llvm-objdump / objdump instead of ldd, because MSYS2's ldd loads DLLs at
+# runtime and can deadlock indefinitely on Windows ARM64 (CLANGARM64).
+OBJDUMP_BIN=""
+if command -v llvm-objdump >/dev/null 2>&1; then
+    OBJDUMP_BIN="llvm-objdump"
+elif command -v objdump >/dev/null 2>&1; then
+    OBJDUMP_BIN="objdump"
+else
+    echo "Error: neither llvm-objdump nor objdump found on PATH" >&2
+    exit 1
+fi
+
+echo "Collecting MSYS2 DLL dependencies using $OBJDUMP_BIN..."
+
+# Pre-index $MINGW_PREFIX/bin DLLs (case-insensitive lookup for PE import names)
+DLL_INDEX="$WORK_DIR/dll-index.txt"
+find "$MINGW_PREFIX/bin" -maxdepth 1 -iname '*.dll' -printf '%f\n' \
+    | awk '{ print tolower($0) "\t" $0 }' > "$DLL_INDEX"
+
 collect_dlls() {
     local target="$1"
-    ldd "$target" 2>/dev/null \
-        | awk -v prefix="$MINGW_PREFIX/" '
-            index($3, prefix) == 1 { print $3 }
-        '
+    "$OBJDUMP_BIN" -p "$target" 2>/dev/null \
+        | awk '/DLL Name:/ { print tolower($3) }' \
+        | awk -F'\t' 'NR==FNR { map[$1]=$2; next } ($1 in map) { print map[$1] }' "$DLL_INDEX" -
 }
 
 QUEUE=("$BUNDLE_DIR/blabber-llm.exe")
@@ -132,20 +150,25 @@ idx=0
 while (( idx < ${#QUEUE[@]} )); do
     target="${QUEUE[$idx]}"
     idx=$((idx + 1))
-    while IFS= read -r dll_path; do
-        [[ -n "$dll_path" && -f "$dll_path" ]] || continue
-        base="$(basename "$dll_path")"
-        if ! grep -Fxq "$base" "$SEEN_FILE"; then
-            echo "$base" >> "$SEEN_FILE"
-            cp "$dll_path" "$BUNDLE_DIR/$base"
-            QUEUE+=("$BUNDLE_DIR/$base")
+    while IFS= read -r dll_name; do
+        [[ -n "$dll_name" ]] || continue
+        dll_path="$MINGW_PREFIX/bin/$dll_name"
+        [[ -f "$dll_path" ]] || continue
+        key="$(printf '%s' "$dll_name" | tr '[:upper:]' '[:lower:]')"
+        if ! grep -Fxq "$key" "$SEEN_FILE"; then
+            echo "$key" >> "$SEEN_FILE"
+            cp "$dll_path" "$BUNDLE_DIR/$dll_name"
+            QUEUE+=("$BUNDLE_DIR/$dll_name")
         fi
     done < <(collect_dlls "$target")
 done
 
+echo "Bundled $(wc -l < "$SEEN_FILE" | tr -d ' ') DLLs"
+
 # --- 4. Create portable .zip archive ---
 ZIP_OUT="$DIST_DIR/blabber-llm-windows-${WIN_ARCH}.zip"
 rm -f "$ZIP_OUT"
+echo "Creating $ZIP_OUT..."
 
 if command -v zip >/dev/null 2>&1; then
     (cd "$WORK_DIR" && zip -rq "$ZIP_OUT" "blabber-llm")
@@ -172,6 +195,7 @@ if [[ -n "$WIX_BIN" ]]; then
     ICO_FILE="$REPO_ROOT/packaging/icons/blabber-llm.ico"
     MSI_OUT="$DIST_DIR/blabber-llm-windows-${WIN_ARCH}.msi"
     rm -f "$MSI_OUT"
+    echo "Building $MSI_OUT..."
 
     "$WIX_BIN" build \
         -arch "$WIN_ARCH" \

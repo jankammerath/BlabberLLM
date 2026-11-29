@@ -106,6 +106,7 @@ jobs:
   build-windows:
     name: Build Windows ZIP & MSI (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     defaults:
       run:
         shell: msys2 {0}
