@@ -9,6 +9,12 @@ A lightweight, native GTK4 & Libadwaita LLM chat client for GNOME, written in Ru
 [![Fedora/RPM x86_64 (.rpm)](https://img.shields.io/badge/Download_.rpm-x86__64-51A2DA?style=for-the-badge&logo=fedora&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-x86_64.rpm)
 [![Fedora/RPM ARM64 (.rpm)](https://img.shields.io/badge/Download_.rpm-ARM64-51A2DA?style=for-the-badge&logo=fedora&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-aarch64.rpm)
 
+[![macOS Apple Silicon (.dmg)](https://img.shields.io/badge/Download_macOS-Apple_Silicon_(.dmg)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-macos-arm64.dmg)
+[![Windows x64 (.msi)](https://img.shields.io/badge/Download_Windows-x64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.msi)
+[![Windows ARM64 (.msi)](https://img.shields.io/badge/Download_Windows-ARM64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.msi)
+[![Windows x64 (.zip)](https://img.shields.io/badge/Portable_Windows-x64_(.zip)-4B5563?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.zip)
+[![Windows ARM64 (.zip)](https://img.shields.io/badge/Portable_Windows-ARM64_(.zip)-4B5563?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.zip)
+
 Browse all versions on the [GitHub Releases](https://github.com/jankammerath/BlabberLLM/releases) page.
 
 ### Debian / Ubuntu (`.deb`)
@@ -34,6 +40,26 @@ sudo dnf install ./blabber-llm-x86_64.rpm
 curl -LO https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-aarch64.rpm
 sudo dnf install ./blabber-llm-aarch64.rpm
 ```
+
+### macOS (`.dmg`)
+
+1. Download `blabber-llm-macos-arm64.dmg`, open it, and drag **BlabberLLM** into **Applications**.
+2. **Allowing the unsigned app (Gatekeeper):** Because BlabberLLM is not signed with an Apple Developer certificate or notarized, macOS may show *"BlabberLLM is damaged and can't be opened"* or *"cannot be opened because the developer cannot be verified"*. To allow it:
+   - **Option A — Terminal (fastest):** Remove the quarantine flag once after copying the app to `/Applications`:
+     ```bash
+     xattr -cr /Applications/BlabberLLM.app
+     ```
+     Then open **BlabberLLM** normally from Applications or Spotlight.
+   - **Option B — System Settings:** Attempt to open **BlabberLLM** once, dismiss the warning, then open **System Settings → Privacy & Security**, scroll down to the **Security** section, and click **Open Anyway**.
+
+### Windows (`.msi` installer or `.zip` portable)
+
+- **Installer (`.msi`):** Download `blabber-llm-windows-x64.msi` (Intel/AMD) or `blabber-llm-windows-arm64.msi` (ARM64) and double-click it to install BlabberLLM to `Program Files\BlabberLLM` with a Start Menu shortcut.
+- **Portable (`.zip`):** Download `blabber-llm-windows-x64.zip` or `blabber-llm-windows-arm64.zip`, extract it, and run `blabber-llm.exe`.
+- **Allowing the unsigned app (Windows SmartScreen):** Because the installer and executable are not code-signed, **Microsoft Defender SmartScreen** may show *"Windows protected your PC"*:
+  1. Click **More info** in the SmartScreen dialog.
+  2. Click **Run anyway** to proceed with installation or launch.
+  3. *(Optional for `.zip` downloads)* Before extracting, you can right-click the downloaded `.zip` file → **Properties** → check **Unblock** → **Apply** (or run `Unblock-File .\blabber-llm-windows-*.zip` in PowerShell) so Windows does not prompt on every extracted file.
 
 ## Screenshots
 
@@ -85,7 +111,7 @@ git tag v0.2.0
 git push origin master --tags
 ```
 
-Pushing a `v*` tag triggers the GitHub Actions pipeline (`.github/workflows/release.yml`), which runs tests, builds `.deb` and `.rpm` packages for both `x86_64` and `arm64`, and publishes a GitHub Release with all packages attached.
+Pushing a `v*` tag triggers the GitHub Actions pipeline (`.github/workflows/release.yml`), which runs tests, builds packages for Linux (`.deb` and `.rpm` for `x86_64` and `arm64`), macOS (`.dmg` for Apple Silicon), and Windows (`.msi` installer and portable `.zip` for `x64` and `arm64`), and publishes a GitHub Release with all packages attached.
 
 ## Keyboard Shortcuts
 

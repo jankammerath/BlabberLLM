@@ -104,7 +104,7 @@ jobs:
           path: dist/*.dmg
 
   build-windows:
-    name: Build Windows ZIP (${{ matrix.arch }})
+    name: Build Windows ZIP & MSI (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -126,6 +126,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup .NET SDK for WiX
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install WiX CLI
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.*
+          echo "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Setup MSYS2 and system dependencies
         uses: msys2/setup-msys2@v2
         with:
@@ -146,14 +157,14 @@ jobs:
       - name: Build release binary
         run: cargo build --release
 
-      - name: Package Windows portable ZIP
-        run: ./scripts/package-windows.sh dist
+      - name: Package Windows ZIP and MSI
+        run: BUILD_MSI=1 ./scripts/package-windows.sh dist
 
-      - name: Upload Windows ZIP artifact
+      - name: Upload Windows package artifacts
         uses: actions/upload-artifact@v4
         with:
           name: packages-windows-${{ matrix.arch }}
-          path: dist/*.zip
+          path: dist/*
 
   release:
     name: Publish GitHub Release

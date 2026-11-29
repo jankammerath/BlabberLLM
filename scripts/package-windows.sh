@@ -156,3 +156,33 @@ else
 fi
 
 echo "Built $ZIP_OUT"
+
+# --- 5. Build .msi installer via WiX v5 (if installed or BUILD_MSI=1) ---
+WIX_BIN=""
+if command -v wix >/dev/null 2>&1; then
+    WIX_BIN="wix"
+elif [[ -n "${USERPROFILE:-}" && -x "$(cygpath -u "$USERPROFILE")/.dotnet/tools/wix.exe" ]]; then
+    WIX_BIN="$(cygpath -u "$USERPROFILE")/.dotnet/tools/wix.exe"
+fi
+
+if [[ -n "$WIX_BIN" ]]; then
+    VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$REPO_ROOT/Cargo.toml" | head -n 1)"
+    MSI_VERSION="${VERSION%%-*}"
+    WXS_FILE="$REPO_ROOT/packaging/windows/BlabberLLM.wxs"
+    ICO_FILE="$REPO_ROOT/packaging/icons/blabber-llm.ico"
+    MSI_OUT="$DIST_DIR/blabber-llm-windows-${WIN_ARCH}.msi"
+    rm -f "$MSI_OUT"
+
+    "$WIX_BIN" build \
+        -arch "$WIN_ARCH" \
+        -d "Version=$MSI_VERSION" \
+        -d "SourceDir=$(cygpath -w "$BUNDLE_DIR")" \
+        -d "IconPath=$(cygpath -w "$ICO_FILE")" \
+        -o "$(cygpath -w "$MSI_OUT")" \
+        "$(cygpath -w "$WXS_FILE")"
+
+    echo "Built $MSI_OUT"
+elif [[ "${BUILD_MSI:-0}" == "1" ]]; then
+    echo "Error: BUILD_MSI=1 was set, but WiX CLI ('wix') was not found on PATH" >&2
+    exit 1
+fi
