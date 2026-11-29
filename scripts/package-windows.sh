@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${1:-$REPO_ROOT/dist}"
 mkdir -p "$DIST_DIR"
+DIST_DIR="$(cd "$DIST_DIR" && pwd)"
 
 MINGW_PREFIX="${MINGW_PREFIX:-}"
 if [[ -z "$MINGW_PREFIX" || ! -d "$MINGW_PREFIX" ]]; then
