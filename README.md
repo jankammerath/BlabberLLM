@@ -2,22 +2,21 @@
 
 A lightweight, native GTK4 & Libadwaita LLM chat client for GNOME, written in Rust. Designed to look and feel at home on Debian 13 and GNOME desktops while working with both cloud LLM providers and local open-weight models through Ollama.
 
+Browse all versions on the [GitHub Releases](https://github.com/jankammerath/BlabberLLM/releases) page.
+
 ## Download & Install
+
+### Linux
+
+![BlabberLLM on Debian 13](screenshots/blabberllm-linux.png)
 
 [![Debian/Ubuntu x86_64 (.deb)](https://img.shields.io/badge/Download_.deb-x86__64-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-amd64.deb)
 [![Debian/Ubuntu ARM64 (.deb)](https://img.shields.io/badge/Download_.deb-ARM64-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-arm64.deb)
+<br />
 [![Fedora/RPM x86_64 (.rpm)](https://img.shields.io/badge/Download_.rpm-x86__64-51A2DA?style=for-the-badge&logo=fedora&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-x86_64.rpm)
 [![Fedora/RPM ARM64 (.rpm)](https://img.shields.io/badge/Download_.rpm-ARM64-51A2DA?style=for-the-badge&logo=fedora&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-aarch64.rpm)
 
-[![macOS Apple Silicon (.dmg)](https://img.shields.io/badge/Download_macOS-Apple_Silicon_(.dmg)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-macos-arm64.dmg)
-[![Windows x64 (.msi)](https://img.shields.io/badge/Download_Windows-x64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.msi)
-[![Windows ARM64 (.msi)](https://img.shields.io/badge/Download_Windows-ARM64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.msi)
-[![Windows x64 (.zip)](https://img.shields.io/badge/Portable_Windows-x64_(.zip)-4B5563?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.zip)
-[![Windows ARM64 (.zip)](https://img.shields.io/badge/Portable_Windows-ARM64_(.zip)-4B5563?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.zip)
-
-Browse all versions on the [GitHub Releases](https://github.com/jankammerath/BlabberLLM/releases) page.
-
-### Debian / Ubuntu (`.deb`)
+#### Debian / Ubuntu (`.deb`)
 
 ```bash
 # x86_64 (amd64)
@@ -29,7 +28,7 @@ curl -LO https://github.com/jankammerath/BlabberLLM/releases/latest/download/bla
 sudo apt install ./blabber-llm-arm64.deb
 ```
 
-### Fedora / RHEL / openSUSE (`.rpm`)
+#### Fedora / RHEL / openSUSE (`.rpm`)
 
 ```bash
 # x86_64
@@ -43,6 +42,10 @@ sudo dnf install ./blabber-llm-aarch64.rpm
 
 ### macOS (`.dmg`)
 
+![BlabberLLM on Debian 13](screenshots/blabberllm-macos.png)
+
+[![macOS Apple Silicon (.dmg)](https://img.shields.io/badge/Download_macOS-Apple_Silicon_(.dmg)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-macos-arm64.dmg)
+
 1. Download `blabber-llm-macos-arm64.dmg`, open it, and drag **BlabberLLM** into **Applications**.
 2. **Allowing the unsigned app (Gatekeeper):** Because BlabberLLM is not signed with an Apple Developer certificate or notarized, macOS may show *"BlabberLLM is damaged and can't be opened"* or *"cannot be opened because the developer cannot be verified"*. To allow it:
    - **Option A — Terminal (fastest):** Remove the quarantine flag once after copying the app to `/Applications`:
@@ -54,17 +57,20 @@ sudo dnf install ./blabber-llm-aarch64.rpm
 
 ### Windows (`.msi` installer or `.zip` portable)
 
+![BlabberLLM on Debian 13](screenshots/blabberllm-windows.png)
+
+[![Windows x64 (.msi)](https://img.shields.io/badge/Download_Windows-x64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.msi)
+[![Windows ARM64 (.msi)](https://img.shields.io/badge/Download_Windows-ARM64_(.msi)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.msi)
+<br />
+[![Windows x64 (.zip)](https://img.shields.io/badge/Portable_Windows-x64_(.zip)-4B5563?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-x64.zip)
+[![Windows ARM64 (.zip)](https://img.shields.io/badge/Portable_Windows-ARM64_(.zip)-4B5563?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jankammerath/BlabberLLM/releases/latest/download/blabber-llm-windows-arm64.zip)
+
 - **Installer (`.msi`):** Download `blabber-llm-windows-x64.msi` (Intel/AMD) or `blabber-llm-windows-arm64.msi` (ARM64) and double-click it to install BlabberLLM to `Program Files\BlabberLLM` with a Start Menu shortcut.
 - **Portable (`.zip`):** Download `blabber-llm-windows-x64.zip` or `blabber-llm-windows-arm64.zip`, extract it, and run `blabber-llm.exe`.
 - **Allowing the unsigned app (Windows SmartScreen):** Because the installer and executable are not code-signed, **Microsoft Defender SmartScreen** may show *"Windows protected your PC"*:
   1. Click **More info** in the SmartScreen dialog.
   2. Click **Run anyway** to proceed with installation or launch.
   3. *(Optional for `.zip` downloads)* Before extracting, you can right-click the downloaded `.zip` file → **Properties** → check **Unblock** → **Apply** (or run `Unblock-File .\blabber-llm-windows-*.zip` in PowerShell) so Windows does not prompt on every extracted file.
-
-## Screenshots
-
-![Basic system information](screenshots/chat-window.png)
-![Changing GNOME keyboard layout](screenshots/tool-action.png)
 
 ## Features
 
