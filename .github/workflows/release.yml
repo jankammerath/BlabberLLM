@@ -138,18 +138,23 @@ jobs:
           dotnet tool install --global wix --version 5.*
           echo "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Setup MSYS2 and system dependencies
+      - name: Setup MSYS2
         uses: msys2/setup-msys2@v2
         with:
           msystem: ${{ matrix.msystem }}
-          update: true
-          install: >-
-            ${{ matrix.pkg_prefix }}-gtk4
-            ${{ matrix.pkg_prefix }}-libadwaita
-            ${{ matrix.pkg_prefix }}-adwaita-icon-theme
-            ${{ matrix.pkg_prefix }}-librsvg
-            ${{ matrix.pkg_prefix }}-pkgconf
-            ${{ matrix.pkg_prefix }}-rust
+          update: false
+
+      - name: Install MSYS2 packages
+        run: |
+          pacman-key --init
+          pacman-key --populate msys2
+          pacman -Sy --noconfirm --needed \
+            ${{ matrix.pkg_prefix }}-gtk4 \
+            ${{ matrix.pkg_prefix }}-libadwaita \
+            ${{ matrix.pkg_prefix }}-adwaita-icon-theme \
+            ${{ matrix.pkg_prefix }}-librsvg \
+            ${{ matrix.pkg_prefix }}-pkgconf \
+            ${{ matrix.pkg_prefix }}-rust \
             zip
 
       - name: Run unit tests
